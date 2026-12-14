@@ -50,7 +50,7 @@ input:focus-visible{box-shadow:0 0 0 3px var(--y)}
 <div id="lobby">
  <div class="lw">
   <h1>난투 아레나</h1>
-  <p class="sub">최대 4명 · 각자 폰으로 접속하는 3D 난투</p>
+  <p class="sub">최대 4명 · 각자 폰으로 접속하는 3D 난투 · v4</p>
   <label class="fl" for="nick">닉네임</label>
   <input id="nick" maxlength="8" autocomplete="off">
   <div id="picks" role="radiogroup" aria-label="캐릭터 선택"></div>
@@ -110,6 +110,9 @@ input:focus-visible{box-shadow:0 0 0 3px var(--y)}
 #sbtn.ready::before{background:#c79100}
 @keyframes pl{to{box-shadow:0 0 0 6px #ffd23f88,0 4px 0 #0008}}
 #ammo{position:absolute;right:calc(env(safe-area-inset-right) + 40px);bottom:calc(env(safe-area-inset-bottom) + 144px);display:flex;gap:3px}
+#ammo.no,#sbtn.no{animation:no .35s}
+@keyframes no{25%{translate:-6px 0}75%{translate:6px 0}}
+#ammo.no i{border-color:#ff4d4d}
 #ammo i{width:26px;height:9px;border-radius:4px;background:#000a;border:1.5px solid #000;position:relative;overflow:hidden}
 #ammo i::after{content:'';position:absolute;inset:0;width:var(--f,0%);background:var(--o)}
 #dead{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;font:400 30px/1.2 'Black Han Sans',sans-serif;text-shadow:0 3px 0 #000}
@@ -154,13 +157,13 @@ input:focus-visible{box-shadow:0 0 0 3px var(--y)}
 const $=s=>document.querySelector(s);
 const ROUND=150, KILLS=10;
 const CH={
- bu:{n:'버스터',role:'근거리 산탄총',col:0xff7a2f,css:'#ff7a2f',hp:3800,spd:4.3,rl:1.3,need:2600,
+ bu:{n:'버스터',role:'근거리 산탄총',col:0xff7a2f,css:'#ff7a2f',hp:3800,spd:4.3,rl:1.05,need:2600,
   atk:{t:'b',n:5,sp:.55,rg:6.5,v:15,dmg:330,r:.22},sup:{t:'b',n:11,sp:1.0,rg:8,v:17,dmg:380,r:.3}},
- sn:{n:'스나',role:'장거리 저격',col:0x34b4ff,css:'#34b4ff',hp:2700,spd:4.4,rl:1.6,need:3200,
+ sn:{n:'스나',role:'장거리 저격',col:0x34b4ff,css:'#34b4ff',hp:2700,spd:4.4,rl:1.3,need:3200,
   atk:{t:'b',n:1,rg:13,v:22,dmg:1250,r:.28},sup:{t:'b',n:1,rg:16,v:28,dmg:2100,r:.5,pc:1}},
- to:{n:'토비',role:'벽 너머 폭탄',col:0xc06bff,css:'#c06bff',hp:3000,spd:4.2,rl:1.5,need:2800,
+ to:{n:'토비',role:'벽 너머 폭탄',col:0xc06bff,css:'#c06bff',hp:3000,spd:4.2,rl:1.2,need:2800,
   atk:{t:'l',rg:8,T:.7,aoe:1.5,dmg:1050},sup:{t:'l',rg:10,T:.9,aoe:2.8,dmg:1900}},
- ta:{n:'탱고',role:'체력왕 탱커',col:0x3fcf6e,css:'#3fcf6e',hp:5600,spd:4.0,rl:1.2,need:2400,
+ ta:{n:'탱고',role:'체력왕 탱커',col:0x3fcf6e,css:'#3fcf6e',hp:5600,spd:4.0,rl:.95,need:2400,
   atk:{t:'b',n:3,sp:.22,rg:4.6,v:13,dmg:520,r:.34},sup:{t:'r',rg:4.2,T:.45,dmg:1500}}
 };
 const IDS=Object.keys(CH);
@@ -298,9 +301,13 @@ function applyDmg(e,d,ow){
  if(e===me){shake=.25;beep(150,.12,'sawtooth',.05)}
  if(e.hp<=0){e.hp=0;e.alive=false;e.respawnAt=now+3;e.deaths.push(ow);if(e.deaths.length>40)e.deaths.shift();boom(e.x,e.z,0xffffff,1.3)}
 }
+const isMine=ow=>(me&&ow===me.key)||(iAmHost&&/^B\d$/.test(ow));
+const hits=[],lastHit=new Map();let hseq=0;
 function hitEnt(t,dmg,ow){
- const auth=t===me||(t.kind==='bot'&&iAmHost);
- if(auth)applyDmg(t,dmg,ow);else{t.flash=.12;t.lastHurt=now}
+ if(isMine(ow)){
+  if(t===me||(t.kind==='bot'&&iAmHost))applyDmg(t,dmg,ow);
+  else{if(t.alive&&!(t.inv>now)){hits.push([++hseq,t.key,Math.round(dmg),ow]);if(hits.length>20)hits.shift()}t.flash=.12;t.lastHurt=now}
+ }else if(t!==me&&!(t.kind==='bot'&&iAmHost)){t.flash=.12;t.lastHurt=now}
  if(me&&ow===me.key){me.charge=Math.min(1,me.charge+dmg/CH[me.c].need);popDmg(t.x,t.z,dmg);beep(700,.06,'triangle',.04)}
 }
 const kindOf=k=>ents.get(k);
@@ -308,7 +315,7 @@ const kindOf=k=>ents.get(k);
 /* ---------- shooting ---------- */
 function fire(e,sup,a,dist){
  if(!e.alive||H.ph!=='play')return false;
- if(sup){if(e.charge<1)return false;e.charge=0}else{if(e.ammo<1||now-e.lastShot<.3)return false;e.ammo-=1}
+ if(sup){if(e.charge<1)return false;e.charge=0}else{if(e.ammo<1||now-e.lastShot<.25)return false;e.ammo-=1}
  e.lastShot=now;e.a=e.ta=a;e.inv=0;
  const s=[++seq,e.key,r2(e.x),r2(e.z),Math.round(a*1000)/1000,e.c,sup?1:0,r2(dist||0)];
  myShots.push(s);if(myShots.length>12)myShots.shift();spawnShot(s);return true;
@@ -405,10 +412,18 @@ function syncPeers(){
     for(const sh of list){if(last!==undefined&&sh[0]>last&&(sh[1]===s.uid||/^B\d$/.test(sh[1])))spawnShot(sh);mx=Math.max(mx,sh[0])}
     lastSeq.set(s.uid,mx);
    }
+   if(Array.isArray(s.hs)){
+    const lh=lastHit.get(s.uid);let hm=lh===undefined?0:lh;
+    for(const h of s.hs){if(!Array.isArray(h))continue;const q=num(h[0]);
+     if(lh!==undefined&&q>lh){const vk=String(h[1]),d=Math.min(5000,Math.max(0,num(h[2]))),ok=String(h[3]);
+      if(ok===s.uid||/^B\d$/.test(ok)){if(vk===me.key)applyDmg(me,d,ok);else if(iAmHost&&/^B\d$/.test(vk)){const bt=ents.get(vk);if(bt&&bt.kind==='bot')applyDmg(bt,d,ok)}}}
+     hm=Math.max(hm,q)}
+    lastHit.set(s.uid,hm);
+   }
    if(e.jt<best.jt||(e.jt===best.jt&&s.uid<best.uid))best={jt:e.jt,uid:s.uid,isMe:false,hb:s.hb};
   }
  }
- for(const e of[...ents.values()])if(e.kind==='p'&&!seen.has(e.key)){dropEnt(e);lastSeq.delete(e.key)}
+ for(const e of[...ents.values()])if(e.kind==='p'&&!seen.has(e.key)){dropEnt(e);lastSeq.delete(e.key);lastHit.delete(e.key)}
  iAmHost=best.isMe;
  if(!iAmHost&&best.hb&&typeof best.hb==='object'){
   const hb=best.hb;H.rid=Math.max(1,num(hb.rid)|0);H.rem=num(hb.rem);H.ph=hb.ph==='end'?'end':'play';H.et=num(hb.et);
@@ -423,7 +438,7 @@ function syncPeers(){
 let sendT=0;
 function sendPresence(){
  if(!named||!me)return;
- const o={uid:me.key,jt:me.jt,n:me.name,c:me.c,x:r2(me.x),z:r2(me.z),a:r2(me.a),hp:Math.round(me.hp),al:me.alive?1:0,iv:me.inv>now?1:0,rid:myRid,d:me.deaths,sh:myShots,hb:null};
+ const o={uid:me.key,jt:me.jt,n:me.name,c:me.c,x:r2(me.x),z:r2(me.z),a:r2(me.a),hp:Math.round(me.hp),al:me.alive?1:0,iv:me.inv>now?1:0,rid:myRid,d:me.deaths,sh:myShots,hs:hits,hb:null};
  if(iAmHost)o.hb={rid:H.rid,rem:Math.round(H.rem*10)/10,ph:H.ph,et:r2(H.et),bots:[...ents.values()].filter(e=>e.kind==='bot').map(b=>({k:b.key,c:b.c,x:r2(b.x),z:r2(b.z),a:r2(b.a),hp:Math.round(b.hp),al:b.alive?1:0,iv:b.inv>now?1:0,d:b.deaths}))};
  named.presence(o).catch(()=>{});
 }
@@ -444,7 +459,7 @@ function autoAim(spec){
  if(t)return{a:Math.atan2(t.z-me.z,t.x-me.x),d:td};
  return{a:me.a,d:spec.rg*.75};
 }
-function shoot(sup,a,d){if(!me||!me.alive)return;if(fire(me,sup,a,d))me.mv=me.mv}
+function shoot(sup,a,d){if(!me||!me.alive)return;if(fire(me,sup,a,d))return;const el=sup?$('#sbtn'):$('#ammo');if(sup?me.charge<1:me.ammo<1){el.classList.remove('no');void el.offsetWidth;el.classList.add('no');beep(110,.08,'square',.03)}}
 function releaseAim(s){
  const sup=s.kind==='sup',spec=CH[me.c][sup?'sup':'atk'],len=Math.hypot(s.dx,s.dy);
  if(len<14){const t=autoAim(spec);shoot(sup,t.a,t.d)}
@@ -601,7 +616,7 @@ const netMsg=t=>{$('#net').textContent=t};
 function fs(){try{const d=document.documentElement;const lock=()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}};if(d.requestFullscreen&&!document.fullscreenElement)d.requestFullscreen().then(lock).catch(()=>{});else lock()}catch(e){}}
 function startGame(code){
  nick=($('#nick').value.trim()||'플레이어').slice(0,8);try{localStorage.setItem('na_nick',nick)}catch(e){}
- for(const e of[...ents.values()])dropEnt(e);clearProjs();myShots.length=0;lastSeq.clear();feedPrev.clear();
+ for(const e of[...ents.values()])dropEnt(e);clearProjs();myShots.length=0;lastSeq.clear();feedPrev.clear();hits.length=0;lastHit.clear();
  H.rid=1;H.rem=ROUND;H.ph='play';H.et=0;myRid=null;resultRid=-1;
  me=newEnt(uidGen(),pick,nick,'me');me.jt=Date.now();respawn(me);
  mode='play';$('#lobby').hidden=true;$('#hud').hidden=false;resize();
