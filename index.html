@@ -50,7 +50,7 @@ input:focus-visible{box-shadow:0 0 0 3px var(--y)}
 <div id="lobby">
  <div class="lw">
   <h1>난투 아레나</h1>
-  <p class="sub">최대 4명 · 각자 폰으로 접속하는 3D 난투 · v4</p>
+  <p class="sub">최대 4명 · 각자 폰으로 접속하는 3D 난투 · v5</p>
   <label class="fl" for="nick">닉네임</label>
   <input id="nick" maxlength="8" autocomplete="off">
   <div id="picks" role="radiogroup" aria-label="캐릭터 선택"></div>
@@ -476,9 +476,7 @@ addEventListener('pointerdown',e=>{
  else if(e.pointerType==='mouse'){const p=groundAt(lx,ly);if(p){const sup=e.button===2,spec=CH[me.c][sup?'sup':'atk'];shoot(sup,Math.atan2(p.z-me.z,p.x-me.x),Math.hypot(p.x-me.x,p.z-me.z))}return}
  else if(lx<VW*.5){kind='move';const st=$('#mstick');st.style.display='block';st.style.left=ox+'px';st.style.top=oy+'px';$('#mhint').style.opacity=0}
  else kind='atk';
- if(el)[ox,oy]=ctr(el);
- const s={id:e.pointerId,kind,ox,oy,dx:lx-ox,dy:ly-oy,el};
- if(el){s.dx=0;s.dy=0}
+ const s={id:e.pointerId,kind,ox,oy,dx:0,dy:0,el};
  sticks.set(e.pointerId,s);if(kind!=='move')aim=s;e.preventDefault();
 },{passive:false});
 addEventListener('pointermove',e=>{
