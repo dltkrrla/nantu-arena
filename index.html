@@ -59,7 +59,7 @@ input:focus-visible{box-shadow:0 0 0 3px var(--y)}
   <button id="solo" class="ghost">혼자 연습하기 (봇 3명)</button>
   <p id="err"></p>
   <p id="net"></p>
-  <div class="how"><b>하는 법</b> · 왼쪽 화면을 끌어 이동 · 오른쪽 주황 버튼을 끌어 조준하고 떼면 발사, 톡 치면 자동 조준 · 노란 버튼은 슈퍼 공격(맞히면 충전) · 덤불에 숨으면 적에게 안 보여요 · 먼저 10킬 또는 2분 30초 동안 가장 많이 잡은 사람이 우승. 게임은 가로 화면으로 보여요. 방향이 반대면 오른쪽 위 '화면 돌리기'를 눌러 주세요.</div>
+  <div class="how"><b>하는 법</b> · 왼쪽 화면을 끌어 이동 · 오른쪽 주황 버튼을 끌어 조준하고 떼면 발사, 톡 치면 캐릭터가 보는 방향(발밑 파란 화살표)으로 발사 · 노란 버튼은 슈퍼 공격(맞히면 충전) · 덤불에 숨으면 적에게 안 보여요 · 먼저 10킬 또는 2분 30초 동안 가장 많이 잡은 사람이 우승. 게임은 가로 화면으로 보여요. 방향이 반대면 오른쪽 위 '화면 돌리기'를 눌러 주세요.</div>
  </div>
 </div>
 
@@ -254,6 +254,7 @@ function makeChar(c){
 const aimRect=new THREE.Mesh(new THREE.PlaneGeometry(1,1).translate(.5,0,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false}));
 aimRect.position.y=.05;aimRect.visible=false;scene.add(aimRect);
 const RINGG=new THREE.RingGeometry(.88,1,40).rotateX(-Math.PI/2);
+const faceArr=new THREE.Mesh(new THREE.ConeGeometry(.16,.34,3).rotateZ(-Math.PI/2).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x3ee0ff,transparent:true,opacity:.85,depthWrite:false}));faceArr.visible=false;scene.add(faceArr);
 const aimCirc=new THREE.Mesh(RINGG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}));aimCirc.position.y=.06;aimCirc.visible=false;scene.add(aimCirc);
 const matCache={};const matFor=c=>matCache[c]||(matCache[c]=new THREE.MeshBasicMaterial({color:c}));
 
@@ -313,8 +314,8 @@ function fire(e,sup,a,dist){
  myShots.push(s);if(myShots.length>12)myShots.shift();spawnShot(s);return true;
 }
 function spawnShot(s){
- const[,ow,x,z,a,c,sp,dist]=s;const ch=CH[c];if(!ch)return;const sp2=ch[sp?'sup':'atk'];
- const oe=kindOf(ow);if(oe){oe.fired=now;if(oe!==me)oe.ta=a}
+ let[,ow,x,z,a,c,sp,dist]=s;const ch=CH[c];if(!ch)return;const sp2=ch[sp?'sup':'atk'];
+ const oe=kindOf(ow);if(oe){oe.fired=now;if(oe!==me){oe.ta=a;oe.a=a;if(Math.hypot(oe.x-x,oe.z-z)<2.5){x=oe.x;z=oe.z}}}
  if(near(x,z))beep(sp?260:(c==='sn'?900:c==='to'?340:520),sp?.25:.08,'square',sp?.05:.03);
  if(sp2.t==='b'){
   const n=sp2.n||1;
@@ -439,16 +440,17 @@ const R=58;
 function groundAt(cx,cy){const v=new THREE.Vector2(cx/VW*2-1,-(cy/VH)*2+1);const rc=new THREE.Raycaster();rc.setFromCamera(v,cam);const o=new THREE.Vector3();return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.5),o)?o:null}
 function autoAim(spec){
  let t=null,td=1e9;
- for(const o of ents.values()){if(o===me||!o.alive||hidden(o,me))continue;const d=Math.hypot(o.x-me.x,o.z-me.z);if(d<td){td=d;t=o}}
- if(t&&td<spec.rg*1.2)return{a:Math.atan2(t.z-me.z,t.x-me.x),d:td};
- return{a:me.a,d:spec.rg*.7};
+ for(const o of ents.values()){if(o===me||!o.alive||hidden(o,me))continue;const d=Math.hypot(o.x-me.x,o.z-me.z);if(d>spec.rg*1.1)continue;let da=Math.atan2(o.z-me.z,o.x-me.x)-me.a;da=Math.abs(Math.atan2(Math.sin(da),Math.cos(da)));if(da<.45&&d<td){td=d;t=o}}
+ if(t)return{a:Math.atan2(t.z-me.z,t.x-me.x),d:td};
+ return{a:me.a,d:spec.rg*.75};
 }
 function shoot(sup,a,d){if(!me||!me.alive)return;if(fire(me,sup,a,d))me.mv=me.mv}
 function releaseAim(s){
  const sup=s.kind==='sup',spec=CH[me.c][sup?'sup':'atk'],len=Math.hypot(s.dx,s.dy);
  if(len<14){const t=autoAim(spec);shoot(sup,t.a,t.d)}
- else{const mag=Math.min(1,len/70);shoot(sup,Math.atan2(s.dy,s.dx),spec.t==='l'?Math.max(1.5,mag*spec.rg):spec.rg)}
+ else{const mag=Math.min(1,len/70);shoot(sup,dragAng(s.dx,s.dy),spec.t==='l'?Math.max(1.5,mag*spec.rg):spec.rg)}
 }
+function dragAng(dx,dy){const l=Math.hypot(dx,dy)||1;const[sx,sy]=project(me.x,.5,me.z);const p0=groundAt(sx,sy),p1=groundAt(sx+dx/l*80,sy+dy/l*80);return(p0&&p1)?Math.atan2(p1.z-p0.z,p1.x-p0.x):Math.atan2(dy,dx)}
 const ctr=el=>{const r=el.getBoundingClientRect();return loc(r.left+r.width/2,r.top+r.height/2)};
 const inR=(e,el,pad)=>{const r=el.getBoundingClientRect();return e.clientX>r.left-pad&&e.clientX<r.right+pad&&e.clientY>r.top-pad&&e.clientY<r.bottom+pad};
 addEventListener('pointerdown',e=>{
@@ -538,7 +540,7 @@ function frame(t){
    let vx=mv.x,vz=mv.z;if(keys.KeyW||keys.ArrowUp)vz-=1;if(keys.KeyS||keys.ArrowDown)vz+=1;if(keys.KeyA||keys.ArrowLeft)vx-=1;if(keys.KeyD||keys.ArrowRight)vx+=1;
    const l=Math.hypot(vx,vz);if(l>1){vx/=l;vz/=l}
    if(l>.08){moveEnt(me,vx,vz,dt);me.mv=3;me.a=Math.atan2(vz,vx)}
-   if(aim&&Math.hypot(aim.dx,aim.dy)>14)me.a=Math.atan2(aim.dy,aim.dx);
+   if(aim&&Math.hypot(aim.dx,aim.dy)>14)me.a=dragAng(aim.dx,aim.dy);
    me.ammo=Math.min(3,me.ammo+dt/ch.rl);regen(me,dt);
   }
   if(!me.alive&&H.ph==='play'&&now>=me.respawnAt)respawn(me);
@@ -563,9 +565,9 @@ function frame(t){
   }else lab.style.display='none';
  }
  // aim indicator
- aimRect.visible=aimCirc.visible=false;
+ aimRect.visible=aimCirc.visible=false;faceArr.visible=!!(me&&me.alive&&mode==='play'&&!(aim&&Math.hypot(aim.dx,aim.dy)>14));if(faceArr.visible){faceArr.position.set(me.x+Math.cos(me.a)*.95,.08,me.z+Math.sin(me.a)*.95);faceArr.rotation.y=-me.a}
  if(me&&me.alive&&aim&&Math.hypot(aim.dx,aim.dy)>14){
-  const sup=aim.kind==='sup',spec=CH[me.c][sup?'sup':'atk'],a=Math.atan2(aim.dy,aim.dx),mag=Math.min(1,Math.hypot(aim.dx,aim.dy)/70);
+  const sup=aim.kind==='sup',spec=CH[me.c][sup?'sup':'atk'],a=dragAng(aim.dx,aim.dy),mag=Math.min(1,Math.hypot(aim.dx,aim.dy)/70);
   const col=sup?0xffd23f:0xffffff;
   if(spec.t==='l'){const d=Math.max(1.5,mag*spec.rg);aimCirc.visible=true;aimCirc.material.color.setHex(col);aimCirc.scale.setScalar(spec.aoe);aimCirc.position.set(me.x+Math.cos(a)*d,.06,me.z+Math.sin(a)*d);aimRect.visible=true;aimRect.material.color.setHex(col);aimRect.position.set(me.x,.05,me.z);aimRect.rotation.y=-a;aimRect.scale.set(d,1,.12)}
   else if(spec.t==='r'){aimCirc.visible=true;aimCirc.material.color.setHex(col);aimCirc.scale.setScalar(spec.rg);aimCirc.position.set(me.x,.06,me.z)}
